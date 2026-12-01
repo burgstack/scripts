@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -e
+
+if ! command -v libreoffice &>/dev/null && ! command -v soffice &>/dev/null; then
+    echo "Errore: LibreOffice non trovato. Installalo con: sudo apt install libreoffice-impress" >&2
+    exit 1
+fi
+
+CMD="libreoffice"
+command -v libreoffice &>/dev/null || CMD="soffice"
+
+# Caso 1: Nessun argomento fornito -> converte tutti i .ppt nella cartella corrente
+if [ $# -eq 0 ]; then
+    shopt -s nullglob
+    files=(*.ppt *.PPT)
+    shopt -u nullglob
+
+    if [ ${#files[@]} -eq 0 ]; then
+        echo "Nessun file .ppt trovato nella cartella corrente."
+        exit 0
+    fi
+
+    echo "Conversione in corso di ${#files[@]} file..."
+    "$CMD" --headless --convert-to pptx "${files[@]}"
+    echo "Conversione completata."
+    exit 0
+fi
+
+# Caso 2: Uno o più file/cartelle passati come argomento
+for target in "$@"; do
+    if [ -d "$target" ]; then
+        echo "Elaborazione cartella: $target"
+        find "$target" -type f \( -iname "*.ppt" \) -exec "$CMD" --headless --convert-to pptx --outdir "$(dirname "{}")" "{}" +
+    elif [ -f "$target" ]; then
+        outdir="$(dirname "$target")"
+        echo "Conversione: $target -> $outdir"
+        "$CMD" --headless --convert-to pptx --outdir "$outdir" "$target"
+    else
+        echo "Avviso: '$target' non trovato o non valido." >&2
+    fi
+done
+
+echo "Operazione conclusa."
